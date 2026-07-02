@@ -32,23 +32,23 @@ public class MouseClickTool : Form
                cn ? "点击次数(Count):" : "Click Count:", cn ? "程序路径(Path):" : "Program Path:",
                string.Empty, "False",
                cn ? "脚本文件(File):" : "Select Script:",
-               string.Empty, "False", "MouseClickTool"];
+               string.Empty, "False", "MouseClickTool", "False"];
         BackColor = dark ? Color.FromArgb(50, 50, 50) : Color.GhostWhite;
         StartPosition = FormStartPosition.CenterScreen;
         Label a0 = new() { Text = cn ? "间隔(毫秒/ms):" : "Interval/(ms):", AutoSize = true, TextAlign = ContentAlignment.BottomCenter }, d0 = new() { Text = cn ? "快捷键(Hotkey):" : "Hotkey(temp):", TextAlign = a0.TextAlign, AutoSize = true }, t2 = new() { Text = "×", AutoSize = true, BackColor = Color.Transparent, Font = new("Consolas", DefaultFont.Size * 1.88f) }, t1 = new() { AutoSize = true, Text = "—", Font = new(t2.Font.Name, t2.Font.Size * 0.8f), BackColor = t2.BackColor }, t0 = new() { AutoSize = true, Text = "?", BackColor = t2.BackColor, Font = t2.Font }, b0 = new() { AutoSize = true, TextAlign = a0.TextAlign, Text = cn ? "定时触发(Trigger):" : "Timed Trigger:" }, c0 = new() { Text = cfg[6], AutoSize = true, TextAlign = a0.TextAlign }, e0 = new() { AutoSize = true, TextAlign = ContentAlignment.BottomRight };
         ComboBox a2 = new() { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = dark ? FlatStyle.Flat : FlatStyle.System }, d1 = new() { DropDownStyle = a2.DropDownStyle, FlatStyle = a2.FlatStyle };
         DateTimePicker b1 = new() { ShowUpDown = true, Format = DateTimePickerFormat.Custom, CustomFormat = cl.DateTimeFormat.UniversalSortableDateTimePattern };
         TextBox a1 = new(), c1 = new();
-        CheckBox cb0 = new() { Text = cn ? "随机扰动" : "Random Perturbation", AutoSize = true, Checked = false }, cb1 = new() { Text = cn ? "记录日志" : "Record Logs", AutoSize = true, Checked = false, };
+        CheckBox cb0 = new() { Text = cn ? "随机扰动" : "Random Perturbation", AutoSize = true, Checked = false }, cb1 = new() { Text = cn ? "记录日志" : "Record Logs", AutoSize = true, Checked = false, }, cb2 = new() { Text = cn ? "按住执行" : "Hold Run", AutoSize = true, Checked = false };
         var runMode = 0; // 0 default, 1 createProcess, 2 runAsScript
         c1.TextChanged += (_, _) => cfg[a2.SelectedIndex switch
         {
-            6 => 9,
-            7 => 12,
+            7 => 9,
+            8 => 12,
             _ => 4,
         }] = c1.Text;
         Button d2 = new() { AutoSize = true, Tag = cfg };
-        foreach (var c in (Control[])[d2, a2, d1, a1, a0, b0, d0, b1, t2, t1, t0, c0, c1, cb0, e0, cb1])
+        foreach (var c in (Control[])[d2, a2, d1, a1, a0, b0, d0, b1, t2, t1, t0, c0, c1, cb0, e0, cb1, cb2])
         {
             if (dark)
             {
@@ -69,20 +69,18 @@ public class MouseClickTool : Form
 
         var strRPress = cn ? "右键长按(Right Long Press)" : "Right Long Press";
         a2.DropDownWidth = TextRenderer.MeasureText(strRPress, a2.Font).Width;
-        a2.Items.AddRange([cn ? "左键(Left)" : "Left", cn ? "右键(Right)" : "Right", cn ? "左键长按(Left Long Press)" : "Left Long Press", strRPress, cn ? "向上滚动(Scroll Up)" : "Scroll Up", cn ? "向下滚动(Scroll Down)" : "Scroll Down", cn ? "启动程序(Launch Program)" : "Launch Program", cn ? "自定义脚本(Custom Script)" : "Custom Script"]);
+        // Put "Off" as the first item, then the rest (indices shift accordingly)
+        a2.Items.AddRange([cn ? "关闭(Off)" : "Off", cn ? "左键(Left)" : "Left", cn ? "右键(Right)" : "Right", cn ? "左键长按(Left Long Press)" : "Left Long Press", strRPress, cn ? "向上滚动(Scroll Up)" : "Scroll Up", cn ? "向下滚动(Scroll Down)" : "Scroll Down", cn ? "启动程序(Launch Program)" : "Launch Program", cn ? "自定义脚本(Custom Script)" : "Custom Script"]);
         for (int i = 1; i < 13; i++)
         {
             d1.Items.Add($"F{i}");
         }
 
-        d1.Items.AddRange(["Home", "End"]);
-        const int hotkeyId = 0x233;
+        d1.Items.AddRange(["Home", "End", "LButton", "RButton", "MButton", "XButton1", "XButton2"]);
         d1.SelectedIndexChanged += (_, _) =>
         {
-            UnregisterHotKey(Handle, hotkeyId);
             if (Enum.TryParse(d1.Text, out Keys key))
             {
-                RegisterHotKey(Handle, hotkeyId, 0x4000, key);
                 cfg[0] = d1.Text;
                 UpdateText();
                 d2.Focus();
@@ -95,12 +93,12 @@ public class MouseClickTool : Form
             cfg[2] = $"{a2.SelectedIndex}";
             switch (a2.SelectedIndex)
             {
-                case 6:
+                case 7:
                     c0.Text = cfg[8];
                     c1.Text = cfg[9];
                     runMode = 1;
                     break;
-                case 7:
+                case 8:
                     c0.Text = cfg[11];
                     c1.Text = cfg[12];
                     runMode = 2;
@@ -116,7 +114,8 @@ public class MouseClickTool : Form
         };
         c1.Click += (_, _) =>
         {
-            if (a2.SelectedIndex > 5)
+            // Only allow selecting a file for Launch Program (7) or Custom Script (8)
+            if (a2.SelectedIndex == 7 || a2.SelectedIndex == 8)
             {
                 using OpenFileDialog fd = new() { CheckFileExists = true, CheckPathExists = true, Multiselect = false, Filter = runMode == 1 ? "*.*|*.*" : $"*.msck ({(cn ? "MouseClickTool脚本" : "MouseClickTool Scripts")})|*.msck" };
                 if (fd.ShowDialog() == DialogResult.OK)
@@ -187,19 +186,26 @@ public class MouseClickTool : Form
             e0.Top = cb0.Top - HeightDiff(cb0.Height, e0.Height);
             cb1.Left = cb0.Right + ft;
             cb1.Top = cb0.Top;
+            cb2.Left = cb1.Right + ft;
+            cb2.Top = cb0.Top;
             Height = cb0.Bottom + ft;
+            Width = Math.Max(Width, cb2.Right + 12);
         };
         var ini = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "MouseClickTool_V2.ini");
         if (File.Exists(ini))
         {
             var tCfg = File.ReadAllLines(ini);
-            if (tCfg.Length == cfg.Length)
+            if (tCfg.Length >= 15)
             {
                 // 仅恢复数值设置项，防止配置文件里的旧语言字符串覆盖当前的 UI 语言
                 foreach (int i in new int[] { 0, 1, 2, 3, 4, 9, 10, 12, 13, 14 })
                 {
                     cfg[i] = tCfg[i];
                 }
+            }
+            if (tCfg.Length >= 16)
+            {
+                cfg[15] = tCfg[15];
             }
         }
 
@@ -210,6 +216,8 @@ public class MouseClickTool : Form
         a2.SelectedIndex = ctv;
         _ = bool.TryParse(cfg[10], out bool r1);
         _ = bool.TryParse(cfg[13], out bool r9);
+        _ = bool.TryParse(cfg[15], out bool r16);
+        cb2.Checked = r16;
         cb1.Checked = r9;
         cb0.Checked = r1;
         cb0.CheckedChanged += (_, _) =>
@@ -222,6 +230,44 @@ public class MouseClickTool : Form
             r9 = cb1.Checked;
             cfg[13] = $"{r9}";
         };
+        cb2.CheckedChanged += (_, _) =>
+        {
+            r16 = cb2.Checked;
+            cfg[15] = $"{r16}";
+        };
+
+        bool lastKeyDown = false;
+        System.Windows.Forms.Timer hotkeyTimer = new() { Interval = 20 };
+        hotkeyTimer.Tick += (_, _) =>
+        {
+            if (Enum.TryParse(cfg[0], out Keys key))
+            {
+                bool isDown = (GetAsyncKeyState(key) & 0x8000) != 0;
+                if (cb2.Checked)
+                {
+                    if (isDown && z == null && a2.Enabled)
+                    {
+                        wait = 0;
+                        d2.PerformClick();
+                    }
+                    else if (!isDown && z != null)
+                    {
+                        z?.TrySetCanceled();
+                    }
+                }
+                else
+                {
+                    if (isDown && !lastKeyDown)
+                    {
+                        wait = 0;
+                        d2.PerformClick();
+                    }
+                }
+                lastKeyDown = isDown;
+            }
+        };
+        hotkeyTimer.Start();
+
         FormClosing += (_, _) =>
         {
             try
@@ -240,24 +286,34 @@ public class MouseClickTool : Form
             {
                 if (int.TryParse(a1.Text, out int delay) && delay > -1)
                 {
+                    // If "Off" mode is selected (now index 0), do nothing
+                    if (a2.SelectedIndex == 0)
+                    {
+                        d2.Enabled = true;
+                        return;
+                    }
+
                     a1.Enabled = a2.Enabled = b1.Enabled = c1.Enabled = false;
                     var downFlag = MouseEventFlag.MOUSEEVENTF_LEFTDOWN;
                     var upFlag = MouseEventFlag.MOUSEEVENTF_LEFTUP;
-                    if ((a2.SelectedIndex & 1) == 1)
+                    // Use explicit checks for right-button actions (indices 2 and 4)
+                    if (a2.SelectedIndex == 2 || a2.SelectedIndex == 4)
                     {
                         downFlag = MouseEventFlag.MOUSEEVENTF_RIGHTDOWN;
                         upFlag = MouseEventFlag.MOUSEEVENTF_RIGHTUP;
                     }
 
-                    var mouseWheel = a2.SelectedIndex > 3;
+                    // Mouse wheel only for indices 5 (up) and 6 (down)
+                    var mouseWheel = a2.SelectedIndex == 5 || a2.SelectedIndex == 6;
                     if (mouseWheel)
                     {
                         downFlag = MouseEventFlag.MOUSEEVENTF_WHEEL;
                         int.TryParse(cfg[3], NumberStyles.Integer, cl, out int sc);
-                        m.mi.mouseData = a2.SelectedIndex > 4 ? -sc : sc;
+                        m.mi.mouseData = a2.SelectedIndex == 6 ? -sc : sc;
                     }
 
-                    var longPress = a2.SelectedIndex > 1;
+                    // Long press only for indices 3 (left long) and 4 (right long)
+                    var longPress = a2.SelectedIndex == 3 || a2.SelectedIndex == 4;
                     Task.Run(async () =>
                     {
                         for (int i = 1; i < wait; i++)
@@ -545,11 +601,6 @@ public class MouseClickTool : Form
         {
             m.Result = (IntPtr)0x2;
         }
-        else if (m.Msg == 0x0312)
-        {
-            wait = 0;
-            ((Button)Controls[0]).PerformClick();
-        }
     }
 
     private static void CreateProcess(string path, string? args)
@@ -576,7 +627,7 @@ public class MouseClickTool : Form
     }
 
     [DllImport("user32.dll")]
-    private static extern bool RegisterHotKey(IntPtr hWnd, int id, int fsModifiers, Keys vk);
+    private static extern short GetAsyncKeyState(Keys vKey);
 
     // 参考：https://stackoverflow.com/questions/5094398/how-to-programmatically-mouse-move-click-right-click-and-keypress-etc-in-winfo
     [DllImport("user32.dll")]
@@ -584,9 +635,6 @@ public class MouseClickTool : Form
 
     [DllImport("user32.dll")]
     private static extern bool SetProcessDPIAware();
-
-    [DllImport("user32.dll")]
-    private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
 
     private void SendInput(int cbSize)
     {
