@@ -12,6 +12,18 @@ public class MouseClickTool : Form
     private int wait = 3;
     private TaskCompletionSource<int>? z;
 
+    private delegate IntPtr LowLevelMouseProc(int nCode, IntPtr wParam, IntPtr lParam);
+    private LowLevelMouseProc? _proc;
+    private IntPtr _hookID = IntPtr.Zero;
+    private readonly Dictionary<Keys, bool> _physicalMouseKeys = new()
+    {
+        { Keys.LButton, false },
+        { Keys.RButton, false },
+        { Keys.MButton, false },
+        { Keys.XButton1, false },
+        { Keys.XButton2, false }
+    };
+
     public MouseClickTool()
     {
         Application.EnableVisualStyles();
@@ -88,6 +100,16 @@ public class MouseClickTool : Form
         };
         const int ft = 6;
         a1.TextChanged += (_, _) => cfg[1] = a1.Text;
+        a1.MouseWheel += (_, e) =>
+        {
+            if (int.TryParse(a1.Text, out int val))
+            {
+                int newVal = val + (e.Delta > 0 ? 1 : -1);
+                newVal = Math.Max(0, newVal);
+                a1.Text = newVal.ToString();
+                ((HandledMouseEventArgs)e).Handled = true;
+            }
+        };
         a2.SelectedIndexChanged += (_, _) =>
         {
             cfg[2] = $"{a2.SelectedIndex}";
@@ -121,6 +143,19 @@ public class MouseClickTool : Form
                 if (fd.ShowDialog() == DialogResult.OK)
                 {
                     c1.Text = fd.FileName;
+                }
+            }
+        };
+        c1.MouseWheel += (_, e) =>
+        {
+            if (a2.SelectedIndex != 7 && a2.SelectedIndex != 8)
+            {
+                if (ulong.TryParse(c1.Text.Trim(), out ulong val))
+                {
+                    long newVal = (long)val + (e.Delta > 0 ? 1 : -1);
+                    newVal = Math.Max(0, newVal);
+                    c1.Text = newVal.ToString();
+                    ((HandledMouseEventArgs)e).Handled = true;
                 }
             }
         };
@@ -238,11 +273,18 @@ public class MouseClickTool : Form
 
         bool lastKeyDown = false;
         System.Windows.Forms.Timer hotkeyTimer = new() { Interval = 20 };
+        _proc = HookCallback;
+        using (var curProcess = System.Diagnostics.Process.GetCurrentProcess())
+        using (var curModule = curProcess.MainModule)
+        {
+            _hookID = SetWindowsHookEx(14, _proc, GetModuleHandle(curModule?.ModuleName), 0);
+        }
+
         hotkeyTimer.Tick += (_, _) =>
         {
             if (Enum.TryParse(cfg[0], out Keys key))
             {
-                bool isDown = (GetAsyncKeyState(key) & 0x8000) != 0;
+                bool isDown = _physicalMouseKeys.TryGetValue(key, out bool pDown) ? pDown : (GetAsyncKeyState(key) & 0x8000) != 0;
                 if (cb2.Checked)
                 {
                     if (isDown && z == null && a2.Enabled)
@@ -270,6 +312,10 @@ public class MouseClickTool : Form
 
         FormClosing += (_, _) =>
         {
+            if (_hookID != IntPtr.Zero)
+            {
+                UnhookWindowsHookEx(_hookID);
+            }
             try
             {
                 File.WriteAllLines(ini, cfg);
@@ -636,6 +682,50 @@ public class MouseClickTool : Form
     [DllImport("user32.dll")]
     private static extern bool SetProcessDPIAware();
 
+    [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
+    private static extern IntPtr SetWindowsHookEx(int idHook, LowLevelMouseProc lpfn, IntPtr hMod, uint dwThreadId);
+
+    [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool UnhookWindowsHookEx(IntPtr hhk);
+
+    [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
+    private static extern IntPtr CallNextHookEx(IntPtr hhk, int nCode, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Auto, SetLastError = true)]
+    private static extern IntPtr GetModuleHandle(string? lpModuleName);
+
+    private IntPtr HookCallback(int nCode, IntPtr wParam, IntPtr lParam)
+    {
+        if (nCode >= 0)
+        {
+            var hookStruct = Marshal.PtrToStructure<MSLLHOOKSTRUCT>(lParam);
+            if ((hookStruct.flags & 1) == 0) // LLMHF_INJECTED is 0
+            {
+                int msg = wParam.ToInt32();
+                if (msg == 0x0201) _physicalMouseKeys[Keys.LButton] = true;
+                else if (msg == 0x0202) _physicalMouseKeys[Keys.LButton] = false;
+                else if (msg == 0x0204) _physicalMouseKeys[Keys.RButton] = true;
+                else if (msg == 0x0205) _physicalMouseKeys[Keys.RButton] = false;
+                else if (msg == 0x0207) _physicalMouseKeys[Keys.MButton] = true;
+                else if (msg == 0x0208) _physicalMouseKeys[Keys.MButton] = false;
+                else if (msg == 0x020B)
+                {
+                    int mouseData = hookStruct.mouseData >> 16;
+                    if (mouseData == 1) _physicalMouseKeys[Keys.XButton1] = true;
+                    else if (mouseData == 2) _physicalMouseKeys[Keys.XButton2] = true;
+                }
+                else if (msg == 0x020C)
+                {
+                    int mouseData = hookStruct.mouseData >> 16;
+                    if (mouseData == 1) _physicalMouseKeys[Keys.XButton1] = false;
+                    else if (mouseData == 2) _physicalMouseKeys[Keys.XButton2] = false;
+                }
+            }
+        }
+        return CallNextHookEx(_hookID, nCode, wParam, lParam);
+    }
+
     private void SendInput(int cbSize)
     {
         _ = SendInput(1, ref m, cbSize);
@@ -645,6 +735,16 @@ public class MouseClickTool : Form
     {
         Controls[0].Text = $"{(z == null ? cfg[5] : cfg[6])}({cfg[0]})";
         Controls[0].Enabled = true;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MSLLHOOKSTRUCT
+    {
+        public Point pt;
+        public int mouseData;
+        public int flags;
+        public int time;
+        public IntPtr dwExtraInfo;
     }
 
     [StructLayout(LayoutKind.Sequential)]
