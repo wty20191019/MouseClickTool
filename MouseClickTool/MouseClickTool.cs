@@ -443,21 +443,23 @@ public class MouseClickTool : Form
                                             var scriptCommand = scriptLine[1];
                                             var args = scriptCommand.Split(',');
                                             pressed = false;
-                                            if (args.Length > 1)
+                                        if (args.Length > 1)
+                                        {
+                                            var arg0 = args[0].Trim();
+                                            var arg1 = args[1].Trim();
+                                            // For most commands, if two numeric args are provided, move to absolute position first.
+                                            // Skip this automatic absolute move for the "move_relative" script command.
+                                            if (!eventType.Equals("move_relative", StringComparison.OrdinalIgnoreCase) && !arg0.Equals("null", StringComparison.OrdinalIgnoreCase) && !arg1.Equals("null", StringComparison.OrdinalIgnoreCase))
                                             {
-                                                var arg0 = args[0].Trim();
-                                                var arg1 = args[1].Trim();
-                                                if (!arg0.Equals("null", StringComparison.OrdinalIgnoreCase) && !arg1.Equals("null", StringComparison.OrdinalIgnoreCase))
-                                                {
-                                                    _ = int.TryParse(arg0, out int posX);
-                                                    _ = int.TryParse(arg1, out int posY);
-                                                    var screen = Screen.PrimaryScreen.Bounds;
-                                                    m.mi.dx = posX * 65535 / screen.Width;
-                                                    m.mi.dy = posY * 65535 / screen.Height;
-                                                    m.mi.dwFlags = MouseEventFlag.MOUSEEVENTF_MOVE | MouseEventFlag.MOUSEEVENTF_ABSOLUTE;
-                                                    SendInput(size);
-                                                }
+                                                _ = int.TryParse(arg0, out int posX);
+                                                _ = int.TryParse(arg1, out int posY);
+                                                var screen = Screen.PrimaryScreen.Bounds;
+                                                m.mi.dx = posX * 65535 / screen.Width;
+                                                m.mi.dy = posY * 65535 / screen.Height;
+                                                m.mi.dwFlags = MouseEventFlag.MOUSEEVENTF_MOVE | MouseEventFlag.MOUSEEVENTF_ABSOLUTE;
+                                                SendInput(size);
                                             }
+                                        }
 
                                             if (r9)
                                             {
@@ -510,6 +512,29 @@ public class MouseClickTool : Form
                                                     m.mi.dwFlags = MouseEventFlag.MOUSEEVENTF_WHEEL;
                                                     int.TryParse(args[0], NumberStyles.Integer, cl, out int sc);
                                                     m.mi.mouseData = sc;
+                                                    break;
+                                                case "move_relative":
+                                                    // move by relative offsets; allow "null" to mean no change for that axis
+                                                    int relX = 0, relY = 0;
+                                                    if (args.Length > 0)
+                                                    {
+                                                        var a0 = args[0].Trim();
+                                                        if (!a0.Equals("null", StringComparison.OrdinalIgnoreCase))
+                                                        {
+                                                            _ = int.TryParse(a0, out relX);
+                                                        }
+                                                    }
+                                                    if (args.Length > 1)
+                                                    {
+                                                        var a1 = args[1].Trim();
+                                                        if (!a1.Equals("null", StringComparison.OrdinalIgnoreCase))
+                                                        {
+                                                            _ = int.TryParse(a1, out relY);
+                                                        }
+                                                    }
+                                                    m.mi.dx = relX;
+                                                    m.mi.dy = relY;
+                                                    m.mi.dwFlags = MouseEventFlag.MOUSEEVENTF_MOVE;
                                                     break;
                                                 case "create_process":
                                                     CreateProcess("cmd.exe", $"/c {scriptCommand}");

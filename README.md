@@ -74,6 +74,11 @@ once()
 
 # 结束进程, 无参数, 直接退出连点器
 exit()
+
+# 新增：相对移动（move_relative）
+# 相对移动, 2个参数, dx,dy 可以是整数或 null(保持该轴不变)。例：
+# move_relative(10,5)    - 右移 10，向下 5
+# move_relative(null,-20) - 水平不变，向上 20
 ```
 
 ## 常见问题
