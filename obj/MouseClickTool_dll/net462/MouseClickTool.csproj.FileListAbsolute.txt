@@ -1,0 +1,7 @@
+G:\MouseClickTool\bin\dll\net462\MouseClickTool.dll
+G:\MouseClickTool\obj\MouseClickTool_dll\net462\MouseClickTool.csproj.AssemblyReference.cache
+G:\MouseClickTool\obj\MouseClickTool_dll\net462\MouseClickTool.GeneratedMSBuildEditorConfig.editorconfig
+G:\MouseClickTool\obj\MouseClickTool_dll\net462\MouseClickTool.AssemblyInfoInputs.cache
+G:\MouseClickTool\obj\MouseClickTool_dll\net462\MouseClickTool.AssemblyInfo.cs
+G:\MouseClickTool\obj\MouseClickTool_dll\net462\MouseClickTool.csproj.CoreCompileInputs.cache
+G:\MouseClickTool\obj\MouseClickTool_dll\net462\MouseClickTool.dll
