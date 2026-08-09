@@ -1,0 +1,4 @@
+left_click(null,null)
+move_relative(0,1)
+delay(8)
+once()
